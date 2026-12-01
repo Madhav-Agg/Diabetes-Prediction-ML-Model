@@ -1,690 +1,114 @@
+from src.theme import APP_NAME, APP_TAGLINE, init_page
+
+init_page("Overview")
+
 import streamlit as st
-import joblib
-import pandas as pd
-import numpy as np
-import plotly.graph_objects as go
 
-
-# =====================================================
-# PAGE CONFIG
-# =====================================================
-
-st.set_page_config(
-    page_title="Diabetes AI Healthcare Dashboard",
-    page_icon="🩺",
-    layout="wide"
+from src.charts import bar, donut, histogram_from_bins
+from src.components import disclaimer, metric_strip, page_header
+from src.data_access import (
+    best_model_name,
+    evaluation_table,
+    load_dataset_insights,
+    load_evaluation,
+    missing_asset_message,
 )
 
-
-# =====================================================
-# CUSTOM CSS
-# =====================================================
-
-st.markdown("""
-<style>
-
-body {
-    background-color:#f5f9ff;
-}
-
-
-.main {
-    background-color:#f5f9ff;
-}
-
-
-/* Main title */
-
-h1 {
-    font-size:44px !important;
-    color:#083b66;
-}
-
-
-h2 {
-    color:#0b5cab;
-}
-
-
-h3 {
-    color:#083b66;
-}
-
-
-/* Cards */
-
-.card {
-
-    background:white;
-    padding:25px;
-    border-radius:20px;
-    box-shadow:0px 8px 25px rgba(0,0,0,0.08);
-    margin-bottom:20px;
-
-}
-
-
-/* Metrics */
-
-.metric-card{
-
-background:linear-gradient(
-135deg,#083b66,#00a6c8);
-
-padding:25px;
-border-radius:20px;
-color:white;
-text-align:center;
-
-}
-
-
-.metric-title{
-
-font-size:18px;
-
-}
-
-
-.metric-value{
-
-font-size:35px;
-font-weight:bold;
-
-}
-
-
-
-/* Button */
-
-.stButton button {
-
-width:100%;
-height:60px;
-
-background:
-linear-gradient(
-90deg,
-#0077b6,
-#00b4d8
-);
-
-color:white;
-
-font-size:22px;
-
-font-weight:bold;
-
-border-radius:15px;
-
-border:none;
-
-}
-
-
-.stButton button:hover{
-
-transform:scale(1.03);
-
-}
-
-
-
-/* Sidebar */
-
-[data-testid="stSidebar"]{
-
-background:#062b4f;
-
-}
-
-
-[data-testid="stSidebar"] *{
-
-color:white;
-
-}
-
-
-
-/* Input labels */
-
-label{
-
-font-size:18px !important;
-
-font-weight:600;
-
-}
-
-
-
-</style>
-
-""", unsafe_allow_html=True)
-
-
-
-# =====================================================
-# LOAD MODEL
-# =====================================================
-
-model = joblib.load(
-    "model/diabetes_model.pkl"
+page_header(
+    "Overview",
+    APP_NAME,
+    APP_TAGLINE + ". Four trained classifiers, one held-out test set, and a structured risk form.",
 )
 
-scaler = joblib.load(
-    "model/scaler.pkl"
+eval_data = load_evaluation()
+insights = load_dataset_insights()
+table = evaluation_table()
+
+if eval_data:
+    best = best_model_name()
+    best_acc = eval_data[best]["accuracy"] * 100
+    n_models = len(eval_data)
+else:
+    best = "—"
+    best_acc = None
+    n_models = 0
+
+n_records = f"{insights['n']:,}" if insights else "Unavailable"
+
+metric_strip(
+    [
+        ("Patients in dataset", n_records),
+        ("Trained models", str(n_models) if n_models else "—"),
+        ("Best model", best),
+        ("Held-out accuracy", f"{best_acc:.2f}%" if best_acc is not None else "—"),
+    ]
 )
 
+st.markdown('<div class="sdrp-section-rule"></div>', unsafe_allow_html=True)
 
+c1, c2, c3 = st.columns(3)
+with c1:
+    st.page_link("pages/1_Diabetes_Prediction.py", label="Diabetes prediction")
+with c2:
+    st.page_link("pages/2_BMI_Calculator.py", label="BMI calculator")
+with c3:
+    st.page_link("pages/4_Model_Comparison.py", label="Compare models")
 
-# =====================================================
-# SIDEBAR
-# =====================================================
+st.markdown("## Snapshot")
 
-with st.sidebar:
-
-
-    st.title("🩺 Diabetes AI")
-
-
-    st.markdown(
-    """
-    ### Models Used
-
-    ✔ Logistic Regression
-
-    ✔ Decision Tree
-
-    ✔ Random Forest ⭐
-
-    ✔ XGBoost
-
-
-    ### Dataset
-
-    100,000 Patients
-
-
-    ### Features
-
-    8 Medical Parameters
-
-
-    ### Best Accuracy
-
-    96.96%
-
-    """
-    )
-
-
-
-    st.info(
-        "AI powered healthcare prediction system"
-    )
-
-
-
-# =====================================================
-# HEADER
-# =====================================================
-
-
-st.markdown(
-"""
-<h1>
-🩺 Diabetes Prediction Dashboard
-</h1>
-
-<h3>
-AI Powered Healthcare System
-</h3>
-
-""",
-unsafe_allow_html=True
-)
-
-
-
-st.divider()
-
-
-
-# =====================================================
-# INPUT SECTION
-# =====================================================
-
-
-left,right = st.columns(
-2,
-gap="large"
-)
-
-
+left, right = st.columns((1.15, 1), gap="large")
 
 with left:
-
-
-    st.markdown(
-    '<div class="card">',
-    unsafe_allow_html=True
-    )
-
-
-    st.subheader(
-        "👤 Patient Information"
-    )
-
-
-    gender = st.selectbox(
-        "Gender",
-        [
-            "Female",
-            "Male",
-            "Other"
-        ]
-    )
-
-
-    age = st.number_input(
-        "Age",
-        1,
-        100,
-        35
-    )
-
-
-    bmi = st.number_input(
-        "BMI",
-        10.0,
-        60.0,
-        25.0
-    )
-
-
-    smoking = st.selectbox(
-        "Smoking History",
-        [
-            "No Info",
-            "never",
-            "former",
-            "current",
-            "ever",
-            "not current"
-        ]
-    )
-
-
-    st.markdown(
-    '</div>',
-    unsafe_allow_html=True
-    )
-
-
-
+    if table.empty:
+        st.warning(missing_asset_message("evaluation"))
+    else:
+        fig = bar(
+            table["Model"],
+            table["Accuracy"],
+            title="Held-out accuracy",
+            y_title="Accuracy (%)",
+            highlight=best,
+            text=[f"{v:.2f}%" for v in table["Accuracy"]],
+        )
+        fig.update_yaxes(range=[90, 100])
+        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
 with right:
+    if insights is None:
+        st.warning(missing_asset_message("dataset"))
+    else:
+        fig = donut(
+            ["Without diabetes", "With diabetes"],
+            [insights["non_diabetic"], insights["diabetic"]],
+            title="Class mix after de-duplication",
+        )
+        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+        st.caption(
+            f"{insights['diabetic']:,} of {insights['n']:,} records are labelled diabetic "
+            f"({insights['rate']:.1f}%). The label is imbalanced; recall matters more than raw accuracy."
+        )
 
-
-    st.markdown(
-    '<div class="card">',
-    unsafe_allow_html=True
+if insights is not None:
+    hist = insights["age_hist"]
+    fig = histogram_from_bins(
+        hist["centers"],
+        hist["non_diabetic"],
+        hist["diabetic"],
+        "Without diabetes",
+        "With diabetes",
+        "Age distribution (binned counts)",
+        "Age (years)",
     )
+    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
-
-    st.subheader(
-        "❤️ Medical Conditions"
-    )
-
-
-    hypertension = st.selectbox(
-        "Hypertension",
-        [
-            "No",
-            "Yes"
-        ]
-    )
-
-
-    heart = st.selectbox(
-        "Heart Disease",
-        [
-            "No",
-            "Yes"
-        ]
-    )
-
-
-    hba1c = st.slider(
-        "HbA1c Level",
-        3.0,
-        10.0,
-        5.5
-    )
-
-
-    glucose = st.slider(
-        "Blood Glucose Level",
-        70,
-        300,
-        120
-    )
-
-
-    st.markdown(
-    '</div>',
-    unsafe_allow_html=True
-    )
-
-
-
-# =====================================================
-# ENCODING
-# =====================================================
-
-
-gender_map={
-
-"Female":0,
-"Male":1,
-"Other":2
-
-}
-
-
-smoking_map={
-
-"No Info":0,
-"current":1,
-"ever":2,
-"former":3,
-"never":4,
-"not current":5
-
-}
-
-
-
-yes_no={
-
-"No":0,
-"Yes":1
-
-}
-
-
-
-# =====================================================
-# PREDICT BUTTON
-# =====================================================
-
-
-st.write("")
-
-
-predict = st.button(
-    "🩺 Predict Diabetes Risk"
+st.markdown("## How to use this dashboard")
+st.markdown(
+    """
+1. Open **Diabetes Prediction** and enter demographics plus clinical markers.
+2. Read the class, model name, and probability together — not the probability alone.
+3. Use **Model Analytics** and **Model Comparison** to see how the score was validated.
+4. **Dataset Insights** shows population patterns, not your personal outlook.
+"""
 )
 
-
-
-if predict:
-
-
-    input_data = pd.DataFrame({
-
-        "gender":[
-            gender_map[gender]
-        ],
-
-        "age":[age],
-
-        "hypertension":[
-            yes_no[hypertension]
-        ],
-
-        "heart_disease":[
-            yes_no[heart]
-        ],
-
-        "smoking_history":[
-            smoking_map[smoking]
-        ],
-
-        "bmi":[bmi],
-
-        "HbA1c_level":[
-            hba1c
-        ],
-
-        "blood_glucose_level":[
-            glucose
-        ]
-
-    })
-
-
-
-    scaled = scaler.transform(
-        input_data
-    )
-
-
-
-    prediction = model.predict(
-        scaled
-    )[0]
-
-
-    probability = model.predict_proba(
-        scaled
-    )[0][1]
-
-
-
-    risk = probability*100
-
-
-
-    st.divider()
-
-
-
-    # =================================================
-    # RESULT DASHBOARD
-    # =================================================
-
-
-    col1,col2 = st.columns(
-        [1,1]
-    )
-
-
-
-    with col1:
-
-
-        st.markdown(
-        '<div class="card">',
-        unsafe_allow_html=True
-        )
-
-
-        st.subheader(
-            "Prediction Result"
-        )
-
-
-        if prediction==1:
-
-            st.error(
-                "⚠ HIGH RISK"
-            )
-
-        else:
-
-            st.success(
-                "✅ LOW RISK"
-            )
-
-
-        st.metric(
-            "Probability",
-            f"{risk:.2f}%"
-        )
-
-
-        if risk<30:
-
-            st.success(
-                "Excellent Condition"
-            )
-
-        elif risk<70:
-
-            st.warning(
-                "Moderate Risk"
-            )
-
-        else:
-
-            st.error(
-                "Needs Medical Attention"
-            )
-
-
-        st.markdown(
-        '</div>',
-        unsafe_allow_html=True
-        )
-
-
-
-
-
-    with col2:
-
-
-        st.markdown(
-        '<div class="card">',
-        unsafe_allow_html=True
-        )
-
-
-        st.subheader(
-            "Risk Gauge"
-        )
-
-
-        fig = go.Figure(
-            go.Indicator(
-
-                mode="gauge+number",
-
-                value=risk,
-
-                gauge={
-
-                    "axis":{
-                        "range":[0,100]
-                    }
-
-                }
-
-            )
-        )
-
-
-        fig.update_layout(
-            height=300
-        )
-
-
-        st.plotly_chart(
-            fig,
-            use_container_width=True
-        )
-
-
-        st.markdown(
-        '</div>',
-        unsafe_allow_html=True
-        )
-
-
-
-    # =================================================
-    # PATIENT SUMMARY
-    # =================================================
-
-
-    st.subheader(
-        "📋 Patient Summary"
-    )
-
-
-    summary = pd.DataFrame({
-
-        "Parameter":[
-            "Gender",
-            "Age",
-            "BMI",
-            "HbA1c",
-            "Glucose",
-            "Smoking"
-        ],
-
-        "Value":[
-            gender,
-            age,
-            bmi,
-            hba1c,
-            glucose,
-            smoking
-        ]
-
-    })
-
-
-    st.dataframe(
-        summary,
-        use_container_width=True,
-        hide_index=True
-    )
-
-
-
-    # =================================================
-    # MODEL COMPARISON
-    # =================================================
-
-
-    st.subheader(
-        "🤖 Model Performance"
-    )
-
-
-    models={
-
-        "Random Forest ⭐":96.96,
-
-        "XGBoost":96.72,
-
-        "Logistic Regression":95.94,
-
-        "Decision Tree":94.80
-
-    }
-
-
-    for name,score in models.items():
-
-        st.write(
-            f"**{name}** {score}%"
-        )
-
-        st.progress(
-            score/100
-        )
+disclaimer()

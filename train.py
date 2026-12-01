@@ -130,7 +130,7 @@ print("\nFeature Scaling Completed!")
 # Train Machine Learning Models
 # =====================================================
 
-best_model, prediction, results = train_models(
+best_model, prediction, results, detailed_results, all_models, all_predictions, all_probabilities = train_models(
     X_train,
     X_test,
     y_train,
@@ -146,18 +146,10 @@ print("\nGenerating Model Graphs...")
 model_accuracy_graph(results)
 
 if hasattr(best_model, "predict_proba"):
-
     probabilities = best_model.predict_proba(X_test)[:,1]
+    roc_curve_graph(y_test, probabilities)
 
-    roc_curve_graph(
-        y_test,
-        probabilities
-    )
-
-confusion_matrix_graph(
-    y_test,
-    prediction
-)
+confusion_matrix_graph(y_test, prediction)
 
 print("Graphs Generated!")
 
@@ -176,3 +168,4 @@ joblib.dump(
 )
 
 print("\nModel Saved Successfully!")
+print("All models and evaluation metrics saved!")

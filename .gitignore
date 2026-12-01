@@ -1,15 +1,32 @@
+
+# Python cache
 __pycache__/
-*.pyc
+*.py[cod]
 *.pyo
 
+# Virtual environments
 .venv/
 venv/
+env/
 
+# IDEs
 .idea/
 .vscode/
 
-graphs/
-
-*.ipynb_checkpoints
-
+# OS files
 .DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Logs
+*.log
+
+# Secrets and environment variables
+.env
+.env.*
+!.env.example
+
+# Generated graphs
+graphs/
